@@ -13,6 +13,7 @@
 import { createServer, Server } from 'http';
 import { request as httpsRequest } from 'https';
 import { request as httpRequest, RequestOptions } from 'http';
+import { HttpsProxyAgent } from 'https-proxy-agent';
 
 import { readEnvFile } from './env.js';
 import { logger } from './logger.js';
@@ -43,6 +44,9 @@ export function startCredentialProxy(
   );
   const isHttps = upstreamUrl.protocol === 'https:';
   const makeRequest = isHttps ? httpsRequest : httpRequest;
+  const httpsProxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+  const proxyAgent =
+    isHttps && httpsProxy ? new HttpsProxyAgent(httpsProxy) : undefined;
 
   return new Promise((resolve, reject) => {
     const server = createServer((req, res) => {
@@ -86,6 +90,7 @@ export function startCredentialProxy(
             path: req.url,
             method: req.method,
             headers,
+            ...(proxyAgent ? { agent: proxyAgent } : {}),
           } as RequestOptions,
           (upRes) => {
             res.writeHead(upRes.statusCode!, upRes.headers);

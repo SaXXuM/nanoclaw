@@ -1,5 +1,5 @@
-import https from 'https';
 import { Api, Bot } from 'grammy';
+import { HttpsProxyAgent } from 'https-proxy-agent';
 
 import { ASSISTANT_NAME, TRIGGER_PATTERN } from '../config.js';
 import { readEnvFile } from '../env.js';
@@ -54,9 +54,19 @@ export class TelegramChannel implements Channel {
   }
 
   async connect(): Promise<void> {
+    const httpsProxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+    const agentOrUndefined = httpsProxy
+      ? new HttpsProxyAgent(httpsProxy)
+      : undefined;
+    if (httpsProxy) {
+      logger.info({ proxy: httpsProxy }, 'Telegram: using HTTPS proxy');
+    }
+
     this.bot = new Bot(this.botToken, {
       client: {
-        baseFetchConfig: { agent: https.globalAgent, compress: true },
+        baseFetchConfig: agentOrUndefined
+          ? { compress: true, agent: agentOrUndefined }
+          : { compress: true },
       },
     });
 
